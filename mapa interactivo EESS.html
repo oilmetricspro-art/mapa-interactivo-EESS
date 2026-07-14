@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Red EESS — Distrito Capital | Swissoil de Venezuela</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<style>
+  :root{
+    --navy:#0b1d2e;
+    --navy2:#122a40;
+    --steel:#1c3a52;
+    --ember:#e8734a;
+    --ember2:#f2a154;
+    --paper:#eef3f6;
+    --dim:#7a93a8;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;height:100%;font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--navy);color:var(--paper);}
+  #app{display:flex;flex-direction:column;height:100vh;}
+
+  header{
+    padding:18px 24px 14px;
+    background:linear-gradient(180deg, var(--navy2), var(--navy));
+    border-bottom:1px solid #22415c;
+    display:flex;
+    align-items:baseline;
+    justify-content:space-between;
+    flex-wrap:wrap;
+    gap:10px;
+  }
+  header h1{
+    font-size:19px;
+    margin:0;
+    letter-spacing:0.3px;
+    font-weight:700;
+  }
+  header h1 span{color:var(--ember);}
+  header .sub{font-size:12px;color:var(--dim);margin-top:2px;}
+  .stat{
+    display:flex;
+    gap:18px;
+    font-size:12px;
+    color:var(--dim);
+  }
+  .stat b{color:var(--ember2);font-size:16px;display:block;font-weight:700;}
+
+  #main{flex:1;display:flex;min-height:0;}
+  #map{flex:1;}
+
+  #panel{
+    width:260px;
+    background:var(--navy2);
+    border-left:1px solid #22415c;
+    padding:14px;
+    overflow-y:auto;
+    font-size:12.5px;
+  }
+  #panel h3{margin:0 0 10px;font-size:12px;text-transform:uppercase;letter-spacing:1px;color:var(--dim);}
+  .zone-row{
+    display:flex;
+    justify-content:space-between;
+    padding:6px 8px;
+    margin-bottom:4px;
+    border-radius:6px;
+    background:var(--steel);
+    cursor:pointer;
+    transition:background .15s;
+  }
+  .zone-row:hover{background:#254a68;}
+  .zone-row .n{color:var(--ember2);font-weight:700;}
+
+  .leaflet-popup-content-wrapper{
+    background:var(--navy2);color:var(--paper);border-radius:8px;
+  }
+  .leaflet-popup-tip{background:var(--navy2);}
+  .leaflet-popup-content b{color:var(--ember2);}
+
+  #search{
+    width:100%;padding:8px 10px;margin-bottom:12px;
+    background:var(--steel);border:1px solid #2c5474;border-radius:6px;
+    color:var(--paper);font-size:12.5px;
+  }
+  #search::placeholder{color:var(--dim);}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div>
+      <h1>Red de Estaciones de Servicio <span>· Distrito Capital</span></h1>
+      <div class="sub">Fuente: FENEGAS 2020 · Análisis Swissoil de Venezuela</div>
+    </div>
+    <div class="stat">
+      <div><b id="totalCount">94</b>EESS geolocalizadas</div>
+      <div><b>PDV</b>marca predominante</div>
+    </div>
+  </header>
+  <div id="main">
+    <div id="map"></div>
+    <div id="panel">
+      <input id="search" placeholder="Buscar estación..." />
+      <h3>Listado (<span id="listCount">94</span>)</h3>
+      <div id="list"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const stations = [{"name": "E/S 13 DE JULIO", "lat": 10.51500660355312, "lon": -66.9292331608733}, {"name": "E/S 23 de ENERO I", "lat": 10.50849180401841, "lon": -66.9345784930868}, {"name": "E/S 23 DE ENERO II", "lat": 10.51121770534014, "lon": -66.93433121168759}, {"name": "E/S 9 DE DICIEMBRE", "lat": 10.49121061834203, "lon": -66.94126802944338}, {"name": "E/S 93", "lat": 10.49872911942972, "lon": -66.90764280794494}, {"name": "E/S AGUA SALUD", "lat": 10.51279277280454, "lon": -66.92648633042052}, {"name": "E/S ANAUCO", "lat": 10.51488967382, "lon": -66.90397237742229}, {"name": "E/S ARTIGAS", "lat": 10.49007461120259, "lon": -66.94263592011058}, {"name": "E/S ATLAS", "lat": 10.5146546985517, "lon": -66.93731001049012}, {"name": "E/S AVENTURA MALL", "lat": 10.47956766950286, "lon": -67.02559473149157}, {"name": "E/S AVILAGO", "lat": 10.51821352289633, "lon": -66.91607153090615}, {"name": "E/S BARALT", "lat": 10.49433568960071, "lon": -66.92018477611798}, {"name": "E/S BELLA VISTA", "lat": 10.48570436936267, "lon": -66.94939302778029}, {"name": "E/S BRASIL", "lat": 10.51075895339587, "lon": -66.95013889554873}, {"name": "E/S CARICUAO", "lat": 10.43488704957161, "lon": -66.99330339537187}, {"name": "E/S MODELO", "lat": 10.50334334143147, "lon": -66.95363457335634}, {"name": "E/S CASANOVA", "lat": 10.49122694488623, "lon": -66.87360487606793}, {"name": "E/S CIRCUNVALACIÒN", "lat": 10.51286542653259, "lon": -66.94878094677337}, {"name": "E/S CIUDAD UNIVERSITARIA", "lat": 10.48600136087388, "lon": -66.89185129899312}, {"name": "E/S COCHE", "lat": 10.4466215690193, "lon": -66.92445814081745}, {"name": "E/S COJEDES", "lat": 10.47848565207364, "lon": -66.91263130695619}, {"name": "E/S CONTINENTAL", "lat": 10.51540498111243, "lon": -66.9382644209036}, {"name": "E/S COTA 905", "lat": 10.48871093204891, "lon": -66.91902519042019}, {"name": "E/S DEL OESTE", "lat": 10.47453013800513, "lon": -66.9654448336244}, {"name": "E/S EL CONDE", "lat": 10.49762660424999, "lon": -66.90174741102281}, {"name": "E/S EL CRISTO", "lat": 10.49837154448085, "lon": -66.90946776053283}, {"name": "E/S EL CUÑO", "lat": 10.51329136106388, "lon": -66.91501779774725}, {"name": "E/S EL TRIANGULO", "lat": 10.48326779607436, "lon": -66.90661750899322}, {"name": "E/S EL VALLE", "lat": 10.46181241213881, "lon": -66.91330992686284}, {"name": "E/S FUERTE TIUNA II", "lat": 10.45785292734884, "lon": -66.91264382594672}, {"name": "E/S FUERTE TIUNA", "lat": 10.45822817649487, "lon": -66.91311706402367}, {"name": "E/S GARAJE  VICTORIA", "lat": 10.48391003976076, "lon": -66.91187421301889}, {"name": "E/S GARAJE EL PUENTE", "lat": 10.49422878779732, "lon": -66.91646111319213}, {"name": "E/S GARAJE FALCON", "lat": 10.51902309153765, "lon": -66.92890944044544}, {"name": "E/S GARAJE LOS FLORES", "lat": 10.51129404739374, "lon": -66.93863081754263}, {"name": "E/S GATO NEGRO", "lat": 10.51342952103887, "lon": -66.93451394915108}, {"name": "E/S GRAN ESTACIÒN", "lat": 10.47566821244178, "lon": -66.96296786342386}, {"name": "E/S INTERCOMUNAL DEL VALLE", "lat": 10.43762625652411, "lon": -66.9268713407559}, {"name": "E/S KILOMETRO 1", "lat": 10.45488488320169, "lon": -66.92714726598271}, {"name": "E/S LA 14", "lat": 10.51424328038998, "lon": -66.93376937157385}, {"name": "E/S LA BANDERA", "lat": 10.47935286701413, "lon": -66.90163078353939}, {"name": "E/S LA CATOLICA", "lat": 10.46614330926991, "lon": -66.97259811563153}, {"name": "E/S LA ESTRELLA", "lat": 10.50716360047906, "lon": -66.90299314640892}, {"name": "E/S LA GATERA ( CERRADA )", "lat": 10.45343582906648, "lon": -66.92092484003557}, {"name": "E/S LA LAGUNA", "lat": 10.51499490881088, "lon": -66.94832329264447}, {"name": "E/S LA MARITIMA", "lat": 10.48775288774412, "lon": -66.98647270335405}, {"name": "E/S LA PAZ", "lat": 10.48782939301016, "lon": -66.94482712139617}, {"name": "E/S LA PLANTA", "lat": 10.49168877598026, "lon": -66.91355608306023}, {"name": "LA RINCONADA", "lat": 10.43693988754886, "lon": -66.9277207272131}, {"name": "E/S LA VEGA", "lat": 10.47309687590948, "lon": -66.94625252027242}, {"name": "E/S LA VIALIDAD", "lat": 10.47686884211139, "lon": -66.89958173887818}, {"name": "E/S LA YAGUARA", "lat": 10.4786861313269, "lon": -66.95647856148292}, {"name": "E/S LAS AMERICAS", "lat": 10.48620969993884, "lon": -66.90542997074823}, {"name": "E/S LAGOEXPRESA CARICUAO", "lat": 10.44173279796934, "lon": -66.99008295023414}, {"name": "E/S LAGOEXPRESA HIPODROMO", "lat": 10.43614173395549, "lon": -66.92545061289735}, {"name": "E/S LAS ACACIAS", "lat": 10.48514394006263, "lon": -66.89773607445946}, {"name": "E/S LAS MARAVILLAS", "lat": 10.44872123830041, "lon": -66.98777290879482}, {"name": "E/S LOS CAOBOS", "lat": 10.4970603310589, "lon": -66.8845979437098}, {"name": "E/S LOS CHAGUARAMOS", "lat": 10.48722653701379, "lon": -66.88704550341363}, {"name": "LOS FLORES", "lat": 10.51231775419989, "lon": -66.93400911817196}, {"name": "E/S LOS PROCERES", "lat": 10.4758827288323, "lon": -66.89443170927979}, {"name": "E/S LOS ROSALES", "lat": 10.48124, "lon": -66.9038}, {"name": "E/S LOS TOTUMOS", "lat": 10.48264874339017, "lon": -66.91491230642433}, {"name": "E/S MAMERA", "lat": 10.45198019093099, "lon": -66.99132709114905}, {"name": "E/S MARI PEREZ", "lat": 10.50429727570948, "lon": -66.88734370950702}, {"name": "E/S METROLAGO", "lat": 10.45766082989371, "lon": -66.98738346557577}, {"name": "E/S MONTALBAN", "lat": 10.47110057786914, "lon": -66.9585642464364}, {"name": "E/S MORAN", "lat": 10.50256334082033, "lon": -66.9478584437842}, {"name": "E/S MÉRIDA", "lat": 10.46620429410643, "lon": -66.97963936151407}, {"name": "NATIVIDAD", "lat": 10.51638284669003, "lon": -66.92105575799384}, {"name": "E/S NUEVA GRANADA", "lat": 10.47805090523109, "lon": -66.90071540915086}, {"name": "E/S NUEVO PRADO", "lat": 10.48127755135581, "lon": -66.90145646987531}, {"name": "E/S OLIMPICA", "lat": 10.48907994807131, "lon": -66.88197633581196}, {"name": "E/S PANORAMA", "lat": 10.51457861685626, "lon": -66.90715780921772}, {"name": "E/S PARAISO", "lat": 10.48675569503397, "lon": -66.93385261216453}, {"name": "E/S PARAISO", "lat": 10.47583815464115, "lon": -66.94593786683983}, {"name": "E/S PARATE BUENO", "lat": 10.46501647573287, "lon": -66.98057613856635}, {"name": "E/S PEAJE", "lat": 10.4865657498365, "lon": -66.91037374814798}, {"name": "E/S POPULAR", "lat": 10.47818296448889, "lon": -66.9002145015909}, {"name": "E/S PRADO DE MARÍA", "lat": 10.48268157579829, "lon": -66.90831282364654}, {"name": "E/S PROGRESO", "lat": 10.48622615170409, "lon": -66.90844986354763}, {"name": "E/S PUENTE HIERRO", "lat": 10.49212061013335, "lon": -66.912652928577}, {"name": "E/S ROYAL", "lat": 10.49193409735609, "lon": -66.93856145941501}, {"name": "E/S SAN MARTIN", "lat": 10.48897805971705, "lon": -66.94385282419088}, {"name": "E/S SANTA MONICA", "lat": 10.47897711686153, "lon": -66.89183487601377}, {"name": "E/S SARRIA", "lat": 10.51091209640347, "lon": -66.89246786281608}, {"name": "E/S SEXTA AVENIDA", "lat": 10.50657149005551, "lon": -66.947534909757}, {"name": "E/S SUCRE", "lat": 10.51356729837319, "lon": -66.9293640933797}, {"name": "TALLERES PIAVE", "lat": 10.49576579274866, "lon": -66.93218711409348}, {"name": "E/S TAZON", "lat": 10.42950586269458, "lon": -66.92473564999692}, {"name": "E/S TIRGUA", "lat": 10.5187849341566, "lon": -66.94171162556252}, {"name": "E/S TIUNA", "lat": 10.4825697248263, "lon": -66.89767306883637}, {"name": "E/S VICTORIA", "lat": 10.48640106119762, "lon": -66.90724066170762}, {"name": "E/S VISTA ALEGRE", "lat": 10.48730841949754, "lon": -66.94748293446608}];
+
+const map = L.map('map', { zoomControl: true }).setView([10.485, -66.93], 12);
+
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution: '&copy; OpenStreetMap contributors',
+  maxZoom: 19
+}).addTo(map);
+
+const emberIcon = L.divIcon({
+  className: '',
+  html: `<div style="
+    width:14px;height:14px;border-radius:50%;
+    background:#e8734a;border:2px solid #f2e9df;
+    box-shadow:0 0 0 3px rgba(232,115,74,0.25);
+  "></div>`,
+  iconSize: [14,14],
+  iconAnchor: [7,7]
+});
+
+const markers = [];
+const listEl = document.getElementById('list');
+
+stations.forEach(s => {
+  const m = L.marker([s.lat, s.lon], { icon: emberIcon }).addTo(map);
+  m.bindPopup(`<b>${s.name}</b><br/>${s.lat.toFixed(5)}, ${s.lon.toFixed(5)}`);
+  markers.push({ marker: m, name: s.name });
+
+  const row = document.createElement('div');
+  row.className = 'zone-row';
+  row.innerHTML = `<span>${s.name}</span>`;
+  row.onclick = () => { map.setView([s.lat, s.lon], 16); m.openPopup(); };
+  listEl.appendChild(row);
+});
+
+document.getElementById('search').addEventListener('input', (e) => {
+  const q = e.target.value.toLowerCase();
+  let visible = 0;
+  Array.from(listEl.children).forEach((row, i) => {
+    const match = markers[i].name.toLowerCase().includes(q);
+    row.style.display = match ? 'flex' : 'none';
+    if (match) visible++;
+  });
+  document.getElementById('listCount').textContent = visible;
+});
+</script>
+</body>
+</html>
